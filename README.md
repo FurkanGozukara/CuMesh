@@ -17,9 +17,62 @@ Key features include:
 ### Build from Source
 
 ```bash
-git clone https://github.com/JeffreyXiang/CuMesh.git --recursive
+git clone https://github.com/FurkanGozukara/CuMesh.git --recursive
 pip install CuMesh --no-build-isolation
 ```
+
+### CUDA Wheel for All Architectures Supported by nvcc
+
+CuMesh forwards `CUMESH_NVCC_FLAGS` to every CUDA extension. It also accepts
+`CUMESH_CUDA_ARCH_LIST=all`, which is translated to `-arch=all` so nvcc embeds
+SASS for every real GPU architecture supported by the installed CUDA Toolkit,
+plus PTX for the highest major virtual architecture.
+
+Windows example:
+
+```bat
+call C:\cu13\venv311\Scripts\activate.bat
+cd /d C:\cu13\CuMesh
+git submodule update --init --recursive
+set DISTUTILS_USE_SDK=1
+set BUILD_TARGET=cuda
+set "CUDA_HOME=C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v13.1"
+set "CUDA_PATH=%CUDA_HOME%"
+set "PATH=%CUDA_PATH%\bin;%CUDA_PATH%\libnvvp;%PATH%"
+set MAX_JOBS=10
+set "NVCC_PREPEND_FLAGS=-I %CUDA_PATH%\include\cccl"
+set CL=/Zc:preprocessor
+set USE_NINJA=1
+set CUMESH_CUDA_ARCH_LIST=all
+set "CUMESH_NVCC_FLAGS=--threads=4"
+python -m pip install --upgrade pip setuptools wheel ninja packaging
+python -m pip wheel . --no-deps --no-build-isolation -w dist
+```
+
+Linux example:
+
+```bash
+cd /workspace
+git clone --recursive https://github.com/FurkanGozukara/CuMesh
+source venv311/bin/activate
+cd CuMesh
+git submodule update --init --recursive
+export CUDA_HOME=/usr/local/cuda
+export CUDA_PATH=$CUDA_HOME
+export PATH=$CUDA_HOME/bin:$PATH
+export CPATH=$CUDA_HOME/include:$CPATH
+export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$LD_LIBRARY_PATH
+export MAX_JOBS=10
+export BUILD_TARGET=cuda
+export CUMESH_CUDA_ARCH_LIST=all
+export CUMESH_NVCC_FLAGS="--threads=4"
+python -m pip install --upgrade pip setuptools wheel ninja packaging
+python -m pip wheel . --no-deps --no-build-isolation -w dist
+```
+
+Use `nvcc --list-gpu-code` to see the exact `sm_*` set included by your CUDA
+Toolkit. Build one wheel per Python minor version, for example `cp310`,
+`cp311`, `cp312`, and `cp313`.
 
 
 ## Quick Start & Modules

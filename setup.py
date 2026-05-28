@@ -2,6 +2,7 @@ from setuptools import setup
 from torch.utils.cpp_extension import CUDAExtension, BuildExtension, IS_HIP_EXTENSION
 import os
 import platform
+import shlex
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD_TARGET = os.environ.get("BUILD_TARGET", "auto")
@@ -24,6 +25,28 @@ else:
 # -------------------------------------------------
 cxx_flags = []
 nvcc_flags = []
+
+
+def env_flags(name):
+    value = os.environ.get(name)
+    if not value:
+        return []
+    return shlex.split(os.path.expandvars(value))
+
+
+def cuda_arch_flags_from_env():
+    value = os.environ.get("CUMESH_CUDA_ARCH_LIST")
+    if not value:
+        return []
+
+    value = value.strip()
+    if value.lower() in {"all", "all-major", "native"}:
+        return [f"-arch={value.lower()}"]
+
+    # For explicit lists such as "7.5;8.0;8.6;8.9;9.0+PTX", reuse
+    # PyTorch's CUDAExtension parser/validation.
+    os.environ.setdefault("TORCH_CUDA_ARCH_LIST", value)
+    return []
 
 if IS_WINDOWS:
     # Required for MSVC + nvcc + torch headers
@@ -60,10 +83,13 @@ else:
 if IS_HIP:
     archs = os.getenv("GPU_ARCHS", "native").split(";")
     nvcc_flags += [f"--offload-arch={arch}" for arch in archs]
+    nvcc_flags += env_flags("CUMESH_HIPCC_FLAGS")
 else:
     # CUDA only
     if IS_WINDOWS:
         nvcc_flags += ["-allow-unsupported-compiler"]
+    nvcc_flags += cuda_arch_flags_from_env()
+    nvcc_flags += env_flags("CUMESH_NVCC_FLAGS")
 
 # -------------------------------------------------
 # Extensions
